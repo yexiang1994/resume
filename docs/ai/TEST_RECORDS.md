@@ -55,3 +55,11 @@
 - 失败：无。
 - 证据：测试输出 `# pass 26`、`# fail 0`；构建输出 `Static files generated in D:\work\ai\resume-interface\docs`；HTTP 检查输出 `role-html=True`。
 - 后续：无。
+
+## 2026-07-05 - DL-001 Netlify 生产部署
+- 命令：`npm test`、`npm run build`、`npx --yes netlify-cli deploy --prod --dir=docs --site=24ea043c-5692-41b1-aa65-43313f047b8c --message "Deploy role split resume paths" --json`，并用 `Invoke-WebRequest` 检查公网路径与线上资源。
+- 环境：Windows / PowerShell，Netlify 站点 `ye-xiang`，生产域名 `https://ye-xiang.netlify.app`。
+- 结果：通过，生产部署成功；`/flutter-yx/` 与 `/c-yx/` 均返回 HTTP 200；线上 `resume-data.js` 和 `app.js` 包含新版本角色数据和路径选择逻辑。
+- 失败：无。HTML-only 关键词检查无法看到 JS 渲染正文，改为检查页面 HTML 注入、线上数据脚本和 app 脚本。
+- 证据：Netlify deploy id `6a4a503d756672785013494f`；日志 `https://app.netlify.com/projects/ye-xiang/deploys/6a4a503d756672785013494f`；公网检查输出 `/flutter-yx/ status=200 missing=`、`/c-yx/ status=200 missing=`、`resume-data.js status=200 missing=`、`app.js status=200 missing=`。
+- 后续：无。

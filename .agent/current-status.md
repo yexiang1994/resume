@@ -21,3 +21,5 @@
 - `http://127.0.0.1:5180/flutter-yx/`：HTTP 200，页面显示 `Flutter 跨平台开发工程师`。
 - `http://127.0.0.1:5180/c-yx/`：HTTP 200，页面显示 `C# / WPF 上位机开发工程师`。
 - 浏览器桌面和移动视口检查：无水平溢出，未检测到可见元素越界。
+- Netlify 生产部署：deploy id `6a4a503d756672785013494f`，日志 `https://app.netlify.com/projects/ye-xiang/deploys/6a4a503d756672785013494f`。
+- 公网地址：`https://ye-xiang.netlify.app/flutter-yx/` 与 `https://ye-xiang.netlify.app/c-yx/` 均返回 HTTP 200，线上脚本包含对应角色数据和路径选择逻辑。
