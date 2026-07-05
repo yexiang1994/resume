@@ -5,6 +5,7 @@ import { dirname, extname, isAbsolute, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = dirname(fileURLToPath(import.meta.url));
+const docsRoot = resolve(root, "docs");
 const host = "127.0.0.1";
 const port = Number(process.env.PORT ?? 5180);
 
@@ -21,11 +22,9 @@ const mimeTypes = {
   ".ico": "image/x-icon",
 };
 
-function resolveRequestPath(requestUrl) {
-  const url = new URL(requestUrl, `http://${host}:${port}`);
-  const pathname = decodeURIComponent(url.pathname === "/" ? "/index.html" : url.pathname);
-  const filePath = resolve(root, `.${pathname}`);
-  const relativePath = relative(root, filePath);
+function resolveCandidate(baseDir, pathname) {
+  const filePath = resolve(baseDir, `.${pathname}`);
+  const relativePath = relative(baseDir, filePath);
 
   if (relativePath.startsWith("..") || isAbsolute(relativePath)) {
     return null;
@@ -34,15 +33,45 @@ function resolveRequestPath(requestUrl) {
   return filePath;
 }
 
-const server = createServer(async (request, response) => {
-  if (!request.url || (request.method !== "GET" && request.method !== "HEAD")) {
-    response.writeHead(405, { "Content-Type": "text/plain; charset=utf-8" });
-    response.end("Method not allowed");
-    return;
+async function resolveRequestPath(requestUrl) {
+  const url = new URL(requestUrl, `http://${host}:${port}`);
+  const pathname = decodeURIComponent(url.pathname);
+  const filePathname = pathname === "/" ? "/index.html" : pathname.endsWith("/") ? `${pathname}index.html` : pathname;
+
+  for (const baseDir of [docsRoot, root]) {
+    const filePath = resolveCandidate(baseDir, filePathname);
+    if (!filePath) {
+      return null;
+    }
+
+    try {
+      const fileStat = await stat(filePath);
+      if (fileStat.isFile()) {
+        return filePath;
+      }
+    } catch {
+      // Try the next base directory.
+    }
   }
 
-  const filePath = resolveRequestPath(request.url);
+  return resolveCandidate(docsRoot, filePathname) ?? resolveCandidate(root, filePathname);
+}
+
+function isForbiddenPath(filePath) {
   if (!filePath) {
+    return true;
+  }
+
+  const docsRelative = relative(docsRoot, filePath);
+  const rootRelative = relative(root, filePath);
+  const inDocs = !docsRelative.startsWith("..") && !isAbsolute(docsRelative);
+  const inRoot = !rootRelative.startsWith("..") && !isAbsolute(rootRelative);
+
+  return !inDocs && !inRoot;
+}
+
+async function sendFile(filePath, request, response) {
+  if (isForbiddenPath(filePath)) {
     response.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
     response.end("Forbidden");
     return;
@@ -68,6 +97,23 @@ const server = createServer(async (request, response) => {
     response.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
     response.end("Not found");
   }
+}
+
+const server = createServer(async (request, response) => {
+  if (!request.url || (request.method !== "GET" && request.method !== "HEAD")) {
+    response.writeHead(405, { "Content-Type": "text/plain; charset=utf-8" });
+    response.end("Method not allowed");
+    return;
+  }
+
+  const filePath = await resolveRequestPath(request.url);
+  if (!filePath) {
+    response.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
+    response.end("Forbidden");
+    return;
+  }
+
+  await sendFile(filePath, request, response);
 });
 
 server.listen(port, host, () => {

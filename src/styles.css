@@ -73,6 +73,32 @@ body[data-theme="black"] {
   --circle-c-ink: #ffffff;
 }
 
+body[data-resume="flutter"] {
+  --role-accent: #0070f3;
+  --role-accent-2: #009a7a;
+  --role-soft: #e0f2fe;
+}
+
+body[data-resume="csharp"] {
+  --role-accent: #0f766e;
+  --role-accent-2: #2563eb;
+  --role-soft: #ccfbf1;
+}
+
+body[data-theme="black"][data-resume="flutter"] {
+  --role-soft: #10243e;
+}
+
+body[data-theme="black"][data-resume="csharp"] {
+  --role-soft: #0f2f2b;
+}
+
+body[data-resume] {
+  --accent: var(--role-accent);
+  --accent-2: var(--role-accent-2);
+  --accent-soft: var(--role-soft);
+}
+
 button,
 a {
   font: inherit;
@@ -235,6 +261,13 @@ a {
   text-transform: uppercase;
 }
 
+.hero-greeting {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 800;
+}
+
 .hero-title {
   margin: 0;
   font-size: clamp(56px, 10vw, 116px);
@@ -254,6 +287,33 @@ a {
   color: var(--body);
   font-size: 16px;
   line-height: 1.75;
+}
+
+.role-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 22px;
+}
+
+.role-switch a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  background: var(--panel-bg);
+  color: var(--body);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.role-switch a[aria-current="page"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--ink);
 }
 
 .circle-links {
@@ -317,6 +377,8 @@ a {
 .metric-grid article,
 .skill-matrix article,
 .experience-list,
+.system-flow article,
+.project-bullets,
 .project-row {
   border: 1px solid var(--hairline);
   background: var(--panel-bg);
@@ -368,6 +430,57 @@ a {
   margin-top: 12px;
   color: var(--body);
   line-height: 1.45;
+}
+
+.role-evidence {
+  display: grid;
+  grid-template-columns: minmax(0, 0.62fr) minmax(260px, 0.38fr);
+  gap: 16px;
+  padding: 34px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.system-flow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.system-flow article,
+.project-bullets {
+  padding: 20px;
+}
+
+.system-flow span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.system-flow h3,
+.project-bullets h3 {
+  margin: 14px 0 10px;
+  font-size: 18px;
+}
+
+.system-flow p {
+  margin: 0;
+  color: var(--body);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.project-bullets ul {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--body);
+  line-height: 1.65;
 }
 
 .skill-matrix {
@@ -539,7 +652,8 @@ a {
 }
 
 @media (max-width: 1100px) {
-  .skill-matrix {
+  .skill-matrix,
+  .system-flow {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -547,6 +661,7 @@ a {
 @media (max-width: 900px) {
   .hero-section,
   .summary-grid,
+  .role-evidence,
   .project-row,
   .contact-footer,
   .section-heading {
@@ -607,6 +722,7 @@ a {
 
   .metric-grid,
   .skill-matrix,
+  .system-flow,
   .experience-list article {
     grid-template-columns: 1fr;
   }

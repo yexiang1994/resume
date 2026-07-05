@@ -1,4 +1,5 @@
 node_modules/
+.netlify/
 .deploy-gh-pages/
 mintlify-site/
 test/chrome-profile*/

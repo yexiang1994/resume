@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -14,6 +14,30 @@ function readProjectFile(path) {
 
 function readWorkspaceFile(path) {
   return readFileSync(join(workspaceRoot, path), "utf8");
+}
+
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function resetDocsOutput() {
+  const docsDir = join(root, "docs");
+  const docsAiDir = join(docsDir, "ai");
+  const preservedAiDir = join(root, ".agent", ".test-preserved-docs-ai");
+
+  rmSync(preservedAiDir, { recursive: true, force: true });
+  if (existsSync(docsAiDir)) {
+    mkdirSync(dirname(preservedAiDir), { recursive: true });
+    cpSync(docsAiDir, preservedAiDir, { recursive: true });
+  }
+
+  rmSync(docsDir, { recursive: true, force: true });
+
+  if (existsSync(preservedAiDir)) {
+    mkdirSync(docsAiDir, { recursive: true });
+    cpSync(preservedAiDir, docsAiDir, { recursive: true });
+    rmSync(preservedAiDir, { recursive: true, force: true });
+  }
 }
 
 function extractThemeVars(css, theme) {
@@ -61,6 +85,9 @@ test("local serve command sends JavaScript with a browser-safe MIME type", () =>
   const server = readProjectFile("server.mjs");
   assert.match(server, /text\/javascript/);
   assert.match(server, /request\.method !== "GET" && request\.method !== "HEAD"/);
+  assert.match(server, /docs/);
+  assert.match(server, /pathname\.endsWith\("\/"\)/);
+  assert.match(server, /index\.html/);
 });
 
 test("single page uses Wix-style anchor navigation instead of legacy templates", () => {
@@ -155,7 +182,8 @@ test("page uses readable UTF-8 resume content", () => {
 
   for (const text of [
     "叶翔",
-    "自动化开发工程师",
+    "Flutter 跨平台开发工程师",
+    "C# / WPF 上位机开发工程师",
     "18487199921",
     "962010454@qq.com",
     "西门子 S7-1200",
@@ -165,7 +193,7 @@ test("page uses readable UTF-8 resume content", () => {
     "千里眼",
     "深圳三航物联科技有限责任公司",
   ]) {
-    assert.match(data, new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+    assert.match(data, new RegExp(escapeRegExp(text)));
   }
 });
 
@@ -177,16 +205,68 @@ test("home hero uses the local avatar image", () => {
   assert.doesNotMatch(heroImage, /images\.unsplash\.com/);
 });
 
+test("resume data exposes shared profile data and two role variants", () => {
+  const data = readProjectFile("src/resume-data.js");
+
+  assert.match(data, /const shared\s*=/);
+  assert.match(data, /const resumes\s*=/);
+  assert.match(data, /flutter:\s*\{/);
+  assert.match(data, /csharp:\s*\{/);
+  assert.match(data, /slug:\s*"flutter-yx"/);
+  assert.match(data, /slug:\s*"c-yx"/);
+  assert.match(data, /window\.resumeData\s*=\s*\{\s*shared,\s*resumes/);
+
+  for (const text of [
+    "Flutter 跨平台开发工程师",
+    "Flutter",
+    "Android",
+    "iOS",
+    "Web",
+    "Desktop",
+    "C# / WPF 上位机开发工程师",
+    "C#",
+    ".NET",
+    "WPF",
+    "设备通讯",
+    "PLC",
+    "视觉",
+    "MES",
+  ]) {
+    assert.match(data, new RegExp(escapeRegExp(text)));
+  }
+});
+
+test("renderer chooses the active resume from build injection or the current path", () => {
+  const script = readProjectFile("src/app.js");
+
+  assert.match(script, /window\.__RESUME_KEY__/);
+  assert.match(script, /location\.pathname/);
+  assert.match(script, /flutter-yx/);
+  assert.match(script, /c-yx/);
+  assert.match(script, /window\.resumeData\.resumes/);
+});
+
+test("contact details list age below education", () => {
+  const data = readProjectFile("src/resume-data.js");
+
+  assert.match(
+    data,
+    /label:\s*"学历"[\s\S]*?value:\s*"本科 \/ 云南农业大学"[\s\S]*?label:\s*"年龄"[\s\S]*?value:\s*"94年"/,
+  );
+});
+
 test("build script generates deployable static files in docs", () => {
   const packageJson = JSON.parse(readProjectFile("package.json"));
 
   assert.equal(packageJson.scripts.build, "node scripts/build-static.mjs");
 
-  rmSync(join(root, "docs"), { recursive: true, force: true });
+  resetDocsOutput();
   execFileSync(process.execPath, ["scripts/build-static.mjs"], { cwd: root, stdio: "pipe" });
 
   for (const path of [
     "docs/index.html",
+    "docs/flutter-yx/index.html",
+    "docs/c-yx/index.html",
     "docs/src/styles.css",
     "docs/src/resume-data.js",
     "docs/src/app.js",
@@ -199,6 +279,35 @@ test("build script generates deployable static files in docs", () => {
   const builtHtml = readProjectFile("docs/index.html");
   assert.match(builtHtml, /<link rel="stylesheet" href="\.\/src\/styles\.css"/);
   assert.match(builtHtml, /<script src="\.\/src\/resume-data\.js"><\/script>/);
+
+  const flutterHtml = readProjectFile("docs/flutter-yx/index.html");
+  const csharpHtml = readProjectFile("docs/c-yx/index.html");
+  assert.match(flutterHtml, /window\.__RESUME_KEY__\s*=\s*"flutter"/);
+  assert.match(csharpHtml, /window\.__RESUME_KEY__\s*=\s*"csharp"/);
+  assert.match(flutterHtml, /<link rel="stylesheet" href="\.\.\/src\/styles\.css"/);
+  assert.match(csharpHtml, /<script src="\.\.\/src\/app\.js"><\/script>/);
+  assert.match(flutterHtml, /<title>叶翔 \| Flutter 跨平台开发工程师<\/title>/);
+  assert.match(csharpHtml, /<title>叶翔 \| C# \/ WPF 上位机开发工程师<\/title>/);
+});
+
+test("build script preserves project AI memory under docs/ai", () => {
+  const markerPath = join(root, "docs", "ai", "BUILD_PRESERVE_MARKER.md");
+  const nestedMarkerPath = join(root, "docs", "ai", "nested", "BUILD_PRESERVE_RECORDS.md");
+  mkdirSync(dirname(nestedMarkerPath), { recursive: true });
+  writeFileSync(markerPath, "# build preservation marker\n", "utf8");
+  writeFileSync(nestedMarkerPath, "# nested test records marker\n", "utf8");
+
+  try {
+    execFileSync(process.execPath, ["scripts/build-static.mjs"], { cwd: root, stdio: "pipe" });
+
+    assert.equal(existsSync(markerPath), true);
+    assert.equal(existsSync(nestedMarkerPath), true);
+    assert.match(readFileSync(markerPath, "utf8"), /build preservation marker/);
+    assert.match(readFileSync(nestedMarkerPath, "utf8"), /nested test records marker/);
+  } finally {
+    rmSync(markerPath, { force: true });
+    rmSync(join(root, "docs", "ai", "nested"), { recursive: true, force: true });
+  }
 });
 
 test("build script generates a Mintlify-compatible documentation site", () => {
@@ -293,7 +402,7 @@ test("interface has the required resume content categories", () => {
     assert.match(html + script + data, new RegExp(key));
   }
 
-  for (const field of ["positioning", "evidence", "systemFlow", "projectBullets"]) {
+  for (const field of ["positioning", "evidence", "systemFlow", "projectBullets", "shared", "resumes"]) {
     assert.match(data, new RegExp(field));
   }
 });
@@ -358,5 +467,5 @@ test("section labels are larger while companion headings are smaller", () => {
 test("contact self introduction sits below the contact heading", () => {
   const script = readProjectFile("src/app.js");
 
-  assert.match(script, /<div class="contact-intro">\s*<p class="eyebrow">联系<\/p>\s*<p class="footer-note">\$\{resume\.evaluation\.map\(escapeHtml\)\.join\(" "\)\}<\/p>\s*<\/div>/);
+  assert.match(script, /<div class="contact-intro">\s*<p class="eyebrow">联系<\/p>\s*<p class="footer-note">\$\{activeResume\.evaluation\.map\(escapeHtml\)\.join\(" "\)\}<\/p>\s*<\/div>/);
 });
